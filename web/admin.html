@@ -33,7 +33,7 @@ window.RAG_BASE=(function(){var p=location.pathname;var i=p.indexOf("/web/");if(
   <div class="navbar-inner">
     <div class="brand"><span class="logo"><i class="fa fa-cubes"></i></span> RAG 2.0 · 管理后台</div>
     <div class="spacer"></div>
-    <a class="btn-ghost" href="/" aria-label="返回对话"><i class="fa fa-commenting-o"></i> 返回对话</a>
+    <a class="btn-ghost" href="./" aria-label="返回对话"><i class="fa fa-commenting-o"></i> 返回对话</a>
     <button class="icon-btn" id="themeToggle" title="切换主题" aria-label="切换主题"><i class="fa fa-moon-o"></i></button>
   </div>
 </nav>
@@ -118,7 +118,7 @@ document.getElementById('saveKey').onclick = () => {
 };
 (async () => {
   try {
-    await fetch('/health', {headers: RAG.authHeaders()});
+    await fetch((window.RAG_BASE||'')+'/health', {headers: RAG.authHeaders()});
     document.getElementById('apiStatus').innerHTML = '<span class="status-dot dot-ok"></span>API 在线';
   } catch(e) { document.getElementById('apiStatus').innerHTML = '<span class="status-dot dot-err"></span>API 离线'; }
   loadIdentity(); loadDocs(); loadMetrics();
@@ -145,7 +145,7 @@ async function loadMetrics() {
   const grid = document.getElementById('metricsGrid');
   const deg = document.getElementById('degList');
   try {
-    const r = await fetch('/metrics', {headers: RAG.authHeaders()});
+    const r = await fetch((window.RAG_BASE||'')+'/metrics', {headers: RAG.authHeaders()});
     const text = await r.text();
     const m = {};
     text.split('\n').forEach(line => {

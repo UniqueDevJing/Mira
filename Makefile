@@ -2,7 +2,7 @@
 # 本地: make test | make lint | make validate
 # CI:   make test-ci   (带覆盖率门禁, 低于 80% 失败)
 
-.PHONY: test test-ci eval-routing eval-preguard eval-preguard-real eval-fanout-ab eval-gate eval-ab eval-kb lint format test-frontend validate check-size all
+.PHONY: pages test test-ci eval-routing eval-preguard eval-preguard-real eval-fanout-ab eval-gate eval-ab eval-kb lint format test-frontend validate check-size all
 
 test:
 	pytest -p no:cacheprovider
@@ -89,8 +89,12 @@ eval-ab:
 test-frontend:
 	node tests/test_frontend_safety.mjs
 
+# GitHub Pages 静态演示组装（产物 _site/，与 CI pages.yml 同一脚本）
+pages:
+	bash scripts/build-pages.sh
+
 check-size:
-	@total=$$(wc -c web/index.html web/admin.html web/common.js web/icons.js web/common.css | tail -1 | awk '{print $$1}'); \
+	@total=$$(wc -c web/index.html web/admin.html web/common.js web/icons.js web/common.css web/demo.js | tail -1 | awk '{print $$1}'); \
 	echo "前端总大小: $$total bytes"; \
 	if [ "$$total" -gt 153600 ]; then \
 		echo "FAIL: 前端资源超过 150KB 预算 ($${total} bytes)"; exit 1; \

@@ -1,0 +1,49 @@
+name: Deploy GitHub Pages Demo
+
+# 静态演示部署：https://uniquedevjing.github.io/Mira/
+# Pages 无后端，问答由 web/demo.js 预置知识库降级承担（界面明确标注演示）。
+# 首次启用需在仓库 Settings → Pages → Build and deployment → Source
+# 选择 "GitHub Actions"（见 README「在线演示」）。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "scripts/build-pages.sh"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      # 与本地同一组装口径（相对路径适配 /Mira/ base + 演示标注自检）
+      - name: Build static site
+        run: bash scripts/build-pages.sh
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
