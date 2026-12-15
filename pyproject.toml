@@ -8,10 +8,12 @@ version = "1.0.0"
 description = "基于 RAG 的多模态智能客服系统 — 混合检索/GraphRAG/多Agent分流/多模态输入"
 requires-python = ">=3.12"
 dependencies = [
-    # 依赖全部带**上限** (<下一个主版本)。此前全是 `>=` 无上限: `pip install .` 每次解析到的
+    # 依赖全部带**上限**。此前全是 `>=` 无上限: `pip install .` 每次解析到的
     # 版本都可能不同, 镜像不可复现 —— 上游一次 breaking change 就能让生产在无人改代码的情况下挂掉。
-    # 上限按"下一个主版本"取, 不锁死补丁版本, 仍能吃到安全修复; 精确锁定由 CI 的 pip-audit
-    # + dependabot 持续跟进 (见 .github/workflows/ci.yml / .github/dependabot.yml)。
+    # 上限 = **已验证主版本的下一个主版本**: 既挡住未验证的 breaking change, 又不会把
+    # 现有环境降级回老主版本 (那等于让 CI 装一套没人跑过的组合)。不锁死补丁版本,
+    # 仍能吃到安全修复; 持续跟进靠 CI 的 pip-audit + dependabot
+    # (见 .github/workflows/ci.yml / .github/dependabot.yml)。
     "fastapi>=0.115.0,<1.0.0",
     "uvicorn[standard]>=0.32.0,<1.0.0",
     "pydantic>=2.9.0,<3.0.0",
@@ -19,20 +21,20 @@ dependencies = [
     "pymupdf>=1.24.0,<2.0.0",
     "pdfplumber>=0.11.0,<1.0.0",
     "rapidocr_onnxruntime>=1.2.0,<2.0.0",
-    "transformers>=4.46.0,<5.0.0",
+    "transformers>=4.46.0,<6.0.0",
     "torch>=2.5.0,<3.0.0",
-    "sentence-transformers>=3.3.0,<4.0.0",
+    "sentence-transformers>=3.3.0,<6.0.0",
     "lancedb>=0.17.0,<1.0.0",
     "jieba>=0.42.1,<1.0.0",
     "opencv-python-headless>=4.10.0,<5.0.0",
-    "pillow>=11.0.0,<12.0.0",
+    "pillow>=11.0.0,<13.0.0",
     "python-docx>=1.1.0,<2.0.0",
     "beautifulsoup4>=4.12.0,<5.0.0",
     "python-pptx>=1.0.0,<2.0.0",
     "openpyxl>=3.1.0,<4.0.0",
     "numpy>=2.1.0,<3.0.0",
     "httpx>=0.28.0,<1.0.0",
-    "aiofiles>=24.1.0,<25.0.0",
+    "aiofiles>=24.1.0,<26.0.0",
     "python-multipart>=0.0.12,<1.0.0",
     "prometheus-client>=0.21.0,<1.0.0",
     "slowapi>=0.1.9,<1.0.0",
@@ -46,7 +48,7 @@ include = ["api*", "engines*"]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3.0,<9.0.0",
+    "pytest>=8.3.0,<10.0.0",
     "pytest-asyncio>=0.24.0,<2.0.0",
     "pytest-cov>=5.0.0,<8.0.0",
     "black>=24.10.0,<26.0.0",

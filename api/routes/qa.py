@@ -191,6 +191,20 @@ async def _remember_async(user_id: str, question: str, answer: str) -> None:
         logger.warning("长期记忆异步写入异常(忽略): %s", str(e)[:160])
 
 
+def _memory_allowed(principal) -> bool:
+    """长期记忆只对**已认证**主体开放 (默认)。
+
+    鉴权关闭时 get_principal 返回 key_id="anonymous" 的未认证主体, 所有匿名用户共用同一个
+    命名空间 —— A 的问答会被召回进 B 的提示词 (跨用户泄漏), 故未认证主体一律不碰记忆层。
+    单人自托管 demo 如需保留记忆, 显式设 RAG_MEMORY_ALLOW_ANONYMOUS=true。
+    """
+    from api.config import settings
+
+    if not principal.key_id:
+        return False
+    return bool(principal.authenticated or settings.memory_allow_anonymous)
+
+
 def _vision_answer(question: str, image_description: str, image_b64: str,
                    allowed_kbs: list[str] | None, top_k: int = 4) -> tuple[str, list[dict]]:
     """图片场景端到端回答: VL 看图 + 知识库片段增强 → 综合作答。
@@ -461,12 +475,10 @@ async def ask_question(req: QARequest, request: Request):
         )
 
     # ── 长期记忆层: 提问前召回该用户相关历史, 注入为对话历史 ──
-    # 安全: 仅**已认证**主体可读写长期记忆。鉴权关闭时 get_principal 返回
-    # key_id="anonymous" 的未认证主体, 所有匿名用户共用同一个命名空间 ——
-    # A 的问答会被召回进 B 的提示词 (跨用户泄漏)。未认证主体一律不碰记忆层。
+    # 安全: 仅已认证主体可读写长期记忆 (见 _memory_allowed)。
     memory_used: list[dict] = []
     history_turns: list = list(req.history)
-    if principal.authenticated and principal.key_id:
+    if _memory_allowed(principal):
         from api.core.memory_layer import recall
 
         memory_used = recall(principal.key_id, question, top_k=3)
@@ -502,7 +514,7 @@ async def ask_question(req: QARequest, request: Request):
 
     # ── 长期记忆写入 (异步, 失败仅记日志不阻断响应) ──
     # 同上: 未认证主体不得写入长期记忆 (否则会污染共享的 "anonymous" 命名空间)。
-    if principal.authenticated and principal.key_id and result.get("answer"):
+    if _memory_allowed(principal) and result.get("answer"):
         asyncio.get_running_loop().create_task(
             _remember_async(principal.key_id, question, result.get("answer", ""))
         )

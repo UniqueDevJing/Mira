@@ -395,6 +395,18 @@ def test_anonymous_principal_is_unauthenticated():
     assert p.key_id == "anonymous"
 
 
+def test_anonymous_memory_is_opt_in_only(monkeypatch):
+    """默认关闭; 单人 demo 需显式 RAG_MEMORY_ALLOW_ANONYMOUS=true 才恢复记忆。"""
+    from api.config import settings
+    from api.core.auth import anonymous_admin
+    from api.routes.qa import _memory_allowed
+
+    p = anonymous_admin()
+    assert _memory_allowed(p) is False
+    monkeypatch.setattr(settings, "memory_allow_anonymous", True)
+    assert _memory_allowed(p) is True
+
+
 # ───────────────────────── 7. 视觉链路复用护栏与溯源 ─────────────────────────
 
 

@@ -65,8 +65,10 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Audit dependencies (pip-audit)
-        # 只审计已解析的依赖树; --strict 让"无法确认的依赖"也失败, 避免静默漏审。
-        run: pip-audit --strict
+        # 已知漏洞 → 阻断。刻意**不加** --strict: 本项目是 `pip install -e .` 的可编辑安装,
+        # 本地包 mira 不在 PyPI 上, --strict 会把"无法解析的依赖"也判失败, 门禁将永久变红,
+        # 与漏洞无关。跳过项由 pip-audit 以 warning 列出, 仍可见。
+        run: pip-audit
 
   recall-gate:
     # 召回回归门禁: 首阶段(--no-rerank) 390 问约 45s, 比对已提交基线, 回退超容差则阻断。

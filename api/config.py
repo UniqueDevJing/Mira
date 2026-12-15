@@ -259,6 +259,12 @@ class Settings(BaseSettings):
     # 默认 2h: 原 30min 对"暂停查资料再回来追问"的演示/面试场景过短, 上下文会突然消失。
     session_ttl_s: int = 7200
 
+    # 长期记忆 (memory_layer) 是否允许未认证主体读写。默认 **False**。
+    # 鉴权关闭时所有请求都是 key_id="anonymous" 的未认证主体, 共用同一个命名空间 ——
+    # A 的问答会被召回进 B 的提示词 (跨用户泄漏), 故默认一律不碰记忆层。
+    # 单人自托管 demo 若确实需要记忆, 显式设 RAG_MEMORY_ALLOW_ANONYMOUS=true。
+    memory_allow_anonymous: bool = False
+
     # 图谱整图 (Redis/文件) 持久化的 HMAC 完整性校验密钥。
     # 多 worker 经 Redis 共享同一份图谱时必须设置 (各进程用同一密钥签名/验签, 否则互不认);
     # 留空则进程内生成随机密钥 — 仅防外部 RCE, 不保证跨进程共享。覆盖: RAG_GRAPH_HMAC_SECRET=...
