@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     # 上传限制 (MB) — API 设计承诺 50MB 上限, 超限 413 拒绝, 防内存耗尽
     max_upload_mb: int = 50
 
+    # 图片问答输入上限 (防 base64 内存 DoS):
+    #   · max_image_mb     — 解码后字节数上限 (超限 400)
+    #   · max_image_pixels — 宽×高上限 (防解压炸弹: 几 KB 的 PNG 可解码出 GB 级位图)
+    # QARequest.image_base64 另有 max_length 硬兜底 (见 api/schemas/qa.py)。
+    max_image_mb: int = 10
+    max_image_pixels: int = 40_000_000  # 40MP, 覆盖 8K(33MP) 截图, 超出即拒
+
     # Reranker: Cross-Encoder 模型名。
     # 留空 = 不重排 (Bi-Encoder 重排与向量检索信号重复, 零提升); 填模型名 = Cross-Encoder 延迟加载。
     #
@@ -181,9 +188,16 @@ class Settings(BaseSettings):
     answer_confidence_floor: float = 0.50
     # 忠实度护栏是否启用 embedding 语义信号 (同义改写不再被词重合误拒)。关闭则退回纯词重合。
     fidelity_use_embedding: bool = True
-    # 数字硬校验: 关闭 — 中文区间(3至5)、乱码文本、推算数字会导致高误拒;
-    # 词重合+embedding 信号已足够拦截明显幻觉。需要开启时设 RAG_FIDELITY_CHECK_NUMBERS=true。
-    fidelity_check_numbers: bool = False
+    # 数字硬校验: **默认开启**。
+    # 关闭时 "退款需 7 天" 与 "退款需 3 天" 的词重合完全相同(满分), 数字型幻觉裸奔;
+    # 词重合+embedding 信号看不见数字, 这道校验专门堵这一类。
+    #
+    # 误伤风险 (已知, 已在 _number_supported 内做保守缓解):
+    #   · 答案枚举序号 "1. / 2. / 3)" 会被当成数字 —— 已在抽取前剥离行首枚举标记;
+    #   · 单位换算 (上下文 "12000 万元" → 答案 "1.2 亿元")、求和/比例推算仍会误判 → 判 0.0 触发拒答;
+    #   · 上下文完全无数字时主动放行 (无法建立基准), 不会因此误拒。
+    # 若线上误拒率偏高, 用 RAG_FIDELITY_CHECK_NUMBERS=false 一键回退 (无需改代码)。
+    fidelity_check_numbers: bool = True
     # #4 幻觉前置: 生成前"上下文零词重合"额外拒答(low_relevance)。
     # 2026-09-02 起默认开启 —— 触发条件已加 embedding 语义下限兜底(low_relevance_min_sim),
     # 离线评估(scripts/eval_preguard.py, bge-small-zh):

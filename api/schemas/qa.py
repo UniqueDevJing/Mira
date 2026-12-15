@@ -56,6 +56,10 @@ class QARequest(BaseModel):
     # ── 多 Agent 框架扩展 (全部带默认值, 旧客户端零破坏) ──
     image_base64: str | None = Field(
         default=None,
+        # 硬兜底: base64 字符串长度上限 (约 20MB 原文)。真正的业务上限是
+        # settings.max_image_mb / max_image_pixels, 在路由层解码后校验并返回 400;
+        # 此处只防"超大 body 直接把进程内存吃光"的极端情况 (pydantic 校验失败 → 422)。
+        max_length=27_000_000,
         description="图片输入(纯 base64, 不含 data: 前缀): OCR 提取文字后并入问题。需安装 rapidocr, 失败返回 400",
     )
     confirm_operation: bool = Field(

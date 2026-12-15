@@ -13,6 +13,11 @@ from api.state import get_embedder
 
 logger = logging.getLogger(__name__)
 
+# 护栏自身故障(超时/异常)时的哨兵分值。
+# 旧实现返回 1.0 = 静默放行, 等于"护栏一挂, 幻觉就裸奔"; 现改为 fail-closed:
+# 该值恒小于任何 fidelity_threshold, 调用方按"护栏不可用"分支降级为仅返回原文摘录/拒答。
+GUARD_UNAVAILABLE = -1.0
+
 
 def _faithfulness_guard(answer: str, docs: list[dict]) -> float:
     """忠实度护栏求值: 词重合 + 可选 embedding 语义信号。
@@ -37,16 +42,30 @@ def _faithfulness_guard(answer: str, docs: list[dict]) -> float:
 async def _guard_faithfulness(answer: str, docs: list[dict]) -> float:
     """护栏求值卸载到线程池 (embedding 推理可能阻塞事件循环), wait_for 限时。
 
-    超时/异常视为放行 (返回 1.0), 不因护栏自身故障阻断回答。
+    **fail-closed**: 超时/异常返回 GUARD_UNAVAILABLE (-1.0), 恒小于 fidelity_threshold,
+    调用方据此降级为「仅返回原文摘录 / 明确拒答」, 绝不静默放行未经校验的生成内容。
+    (旧实现返回 1.0 放行 —— 护栏一挂, 幻觉就裸奔, 且无任何可观测信号。)
     """
     try:
         return await asyncio.wait_for(asyncio.to_thread(_faithfulness_guard, answer, docs), timeout=2.0)
     except TimeoutError:
-        logger.warning("忠实度护栏求值超时, 放行")
-        return 1.0
+        logger.error("忠实度护栏求值超时, fail-closed 降级为仅返回原文摘录")
+        _guard_unavailable_total()
+        return GUARD_UNAVAILABLE
     except Exception as e:  # noqa: BLE001
-        logger.warning("忠实度护栏求值失败, 放行: %s", str(e)[:100])
-        return 1.0
+        logger.error("忠实度护栏求值失败, fail-closed 降级为仅返回原文摘录: %s", str(e)[:100])
+        _guard_unavailable_total()
+        return GUARD_UNAVAILABLE
+
+
+def _guard_unavailable_total() -> None:
+    """护栏不可用计数 (指标上报失败不得影响主流程)。"""
+    try:
+        from api.core.metrics import guard_unavailable_total
+
+        guard_unavailable_total.labels(guard="faithfulness").inc()
+    except Exception as e:  # noqa: BLE001
+        logger.debug("护栏不可用计数上报失败: %s", str(e)[:80])
 
 
 def _preguard_embed_fn():

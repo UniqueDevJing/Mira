@@ -508,6 +508,10 @@ def _build_context(docs: list, top_k: int = 5) -> tuple[str, list]:
             "doc_id": did,
             "title_chain": g["title_chain"],
             "chunk_ids": g["chunk_ids"],
+            # 引用登记表编号 (与 prompt 里的 [来源N] 一一对应, 从 1 开始)。
+            # api/core/citations.py 用它建登记表并剥离越界引用 —— 此前标签只出现在
+            # prompt 里, 没有任何结构把"第 N 号引用"绑回具体来源, 引用因此可以被编造。
+            "citation": i + 1,
             "content": content[:200],
             # LLM 实际看到的完整文本(每段上限 800 字)。仅供忠实度护栏与 qa_metrics 使用:
             # 拿 200 字显示片段判忠实度, 会把"LLM 见过但片段没展示的内容"误判为无依据,
