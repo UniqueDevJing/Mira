@@ -55,7 +55,7 @@ dev = [
     # CI 实测 pillow 12.3.0 有 42 条 CVE(GHSA/PYSEC, 修复在 13.0.0)、black 25.12 有 2 条
     # (修复在 26.3.1), 上限卡在下一主版本会把修复版本挡在门外 —— 故各放宽一档。
     "black>=24.10.0,<27.0.0",
-    "ruff==0.16.2",
+    "ruff==0.17.7",
     # 依赖漏洞审计 (CI dependency-audit job)
     "pip-audit>=2.7.0,<3.0.0",
 ]
@@ -96,7 +96,7 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "DTZ"]
 # 改 StrEnum 属破坏性变更，需连带调整 schema 与前端，故豁免。
 "api/schemas/documents.py" = ["UP042"]
 # 规则集锁定策略: 0.16.2 默认规则集即当前门禁基线 (显式 select=["E7","E9","F","I","RUF"]
-# 会新暴露 584 项历史违规, 需专项清理后再收紧); 行为一致性由 dev 依赖钉死 ruff==0.16.2 保证。
+# 会新暴露 584 项历史违规, 需专项清理后再收紧); 行为一致性由 dev 依赖钉死 ruff==0.17.7 保证。
 
 # 覆盖率门禁: 质量红线 (CI 跑 `pytest --cov ... --cov-fail-under=80` 时生效)。
 # source 限定 api/engines, omit 排除测试自身, 避免"测自己"虚高。
