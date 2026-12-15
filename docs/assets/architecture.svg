@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" width="1000" height="440" role="img" aria-label="Mira 架构：用户输入经意图路由分发到咨询、操作、投诉、闲聊四个 Agent，汇入出口护栏（引用登记、忠实度、金融数值），输出可溯源响应；底部为检索与数据底座">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#101a2f"/>
+    </linearGradient>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b4d6b"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+      .h { font-size: 15px; font-weight: 700; fill: #f1f5f9; }
+      .b { font-size: 13px; font-weight: 600; fill: #e2e8f0; }
+      .m { font-size: 12px; font-weight: 600; fill: #e2e8f0; }
+      .s { font-size: 11px; fill: #94a3b8; }
+      .tag { font-size: 11px; font-weight: 700; fill: #7dd3fc; }
+      .amber { fill: #fbbf24; }
+      .violet { fill: #c4b5fd; }
+      .green { fill: #34d399; }
+      .card { fill: #131e36; stroke: #2b3c5c; stroke-width: 1.5; }
+      .hi { fill: #12233d; stroke: #38bdf8; stroke-width: 1.8; }
+      .gd { fill: #1d1a2b; stroke: #f59e0b; stroke-width: 1.7; }
+      .base { fill: #151a30; stroke: #6d5bd0; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #33465f; stroke-width: 2; marker-end: url(#ar); }
+      .flow { fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-dasharray: 7 9; stroke-linecap: round;
+              animation: d 1.1s linear infinite; }
+      .flow.a { stroke: #f59e0b; animation-duration: 1.4s; }
+      .flow.v { stroke: #a78bfa; animation-duration: 1.7s; }
+      @keyframes d { to { stroke-dashoffset: -32; } }
+      .dot { fill: #38bdf8; }
+      .dot.a { fill: #f59e0b; }
+    </style>
+  </defs>
+
+  <rect width="1000" height="440" rx="16" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="998.5" height="438.5" rx="15.25" fill="none" stroke="#1e293b"/>
+
+  <text x="24" y="36" class="h">Mira <tspan fill="#64748b">·</tspan> 一条消息的完整旅程：<tspan fill="#7dd3fc">路由</tspan> → <tspan fill="#7dd3fc">专职 Agent</tspan> → <tspan fill="#fbbf24">出口护栏</tspan> → <tspan fill="#34d399">可溯源响应</tspan></text>
+
+  <!-- 用户输入 -->
+  <rect class="card" x="20" y="158" width="150" height="84" rx="12"/>
+  <text class="b" x="95" y="188" text-anchor="middle">用户输入</text>
+  <text class="s" x="95" y="208" text-anchor="middle">文本 · 图片 (qwen-vl)</text>
+  <text class="s" x="95" y="224" text-anchor="middle">流式 SSE / 同步 JSON</text>
+
+  <!-- 意图路由 -->
+  <rect class="hi" x="194" y="158" width="150" height="84" rx="12"/>
+  <text class="b" x="269" y="188" text-anchor="middle">意图路由</text>
+  <text class="s" x="269" y="208" text-anchor="middle">规则分类 · 零延迟</text>
+  <text class="s" x="269" y="224" text-anchor="middle">可选 LLM 兜底</text>
+
+  <!-- in -> route -->
+  <path class="edge" d="M170 200 H190"/>
+  <path class="flow" d="M170 200 H190"/>
+  <circle class="dot" r="3.5"><animateMotion dur="1.2s" repeatCount="indefinite" path="M170 200 H190"/></circle>
+
+  <!-- 四个 Agent -->
+  <rect class="card" x="372" y="64" width="200" height="58" rx="12"/>
+  <text class="m" x="472" y="88" text-anchor="middle">咨询 Agent</text>
+  <text class="s" x="472" y="106" text-anchor="middle">混合检索 → 融合重排 → 生成</text>
+
+  <rect class="card" x="372" y="136" width="200" height="58" rx="12"/>
+  <text class="m" x="472" y="160" text-anchor="middle">操作 Agent</text>
+  <text class="s" x="472" y="178" text-anchor="middle">工具调用 · 高危二次确认</text>
+
+  <rect class="card" x="372" y="208" width="200" height="58" rx="12"/>
+  <text class="m" x="472" y="232" text-anchor="middle">投诉 Agent</text>
+  <text class="s" x="472" y="250" text-anchor="middle">情绪分级 · 自动建单升级</text>
+
+  <rect class="card" x="372" y="280" width="200" height="58" rx="12"/>
+  <text class="m" x="472" y="304" text-anchor="middle">闲聊 Agent</text>
+  <text class="s" x="472" y="322" text-anchor="middle">直达 LLM · 秒级回复</text>
+
+  <!-- route -> agents -->
+  <path class="edge" d="M344 200 C 360 200 358 93 372 93"/>
+  <path class="flow" d="M344 200 C 360 200 358 93 372 93"/>
+  <circle class="dot" r="3.5"><animateMotion dur="1.4s" repeatCount="indefinite" path="M344 200 C 360 200 358 93 372 93"/></circle>
+
+  <path class="edge" d="M344 200 C 358 200 358 165 372 165"/>
+  <path class="flow" d="M344 200 C 358 200 358 165 372 165"/>
+  <circle class="dot" r="3.5"><animateMotion dur="1.4s" repeatCount="indefinite" path="M344 200 C 358 200 358 165 372 165"/></circle>
+
+  <path class="edge" d="M344 200 C 358 200 358 237 372 237"/>
+  <path class="flow" d="M344 200 C 358 200 358 237 372 237"/>
+  <circle class="dot" r="3.5"><animateMotion dur="1.4s" repeatCount="indefinite" path="M344 200 C 358 200 358 237 372 237"/></circle>
+
+  <path class="edge" d="M344 200 C 360 200 358 309 372 309"/>
+  <path class="flow" d="M344 200 C 360 200 358 309 372 309"/>
+  <circle class="dot" r="3.5"><animateMotion dur="1.4s" repeatCount="indefinite" path="M344 200 C 360 200 358 309 372 309"/></circle>
+
+  <!-- agents -> guardrail -->
+  <path class="edge" d="M572 93 C 596 93 596 202 620 202"/>
+  <path class="flow flow a" d="M572 93 C 596 93 596 202 620 202"/>
+  <circle class="dot a" r="3.5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M572 93 C 596 93 596 202 620 202"/></circle>
+
+  <path class="edge" d="M572 165 C 596 165 596 202 620 202"/>
+  <path class="flow flow a" d="M572 165 C 596 165 596 202 620 202"/>
+  <circle class="dot a" r="3.5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M572 165 C 596 165 596 202 620 202"/></circle>
+
+  <path class="edge" d="M572 237 C 596 237 596 202 620 202"/>
+  <path class="flow flow a" d="M572 237 C 596 237 596 202 620 202"/>
+  <circle class="dot a" r="3.5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M572 237 C 596 237 596 202 620 202"/></circle>
+
+  <path class="edge" d="M572 309 C 596 309 596 202 620 202"/>
+  <path class="flow flow a" d="M572 309 C 596 309 596 202 620 202"/>
+  <circle class="dot a" r="3.5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M572 309 C 596 309 596 202 620 202"/></circle>
+
+  <!-- 出口护栏 -->
+  <rect class="gd" x="620" y="150" width="212" height="104" rx="12"/>
+  <text class="b amber" x="634" y="174">出口护栏（层层设防）</text>
+  <text class="s" x="634" y="195">① 引用登记表：编造 [来源N] 剥离计数</text>
+  <text class="s" x="634" y="213">② 忠实度护栏：不可用 → fail-closed 降级</text>
+  <text class="s" x="634" y="231">③ 金融数值护栏：数字对账 fail → 拒答</text>
+  <text class="s" x="634" y="247">④ 置信度下限：低分直接拒答</text>
+
+  <!-- guardrail -> response -->
+  <path class="edge" d="M832 202 H852"/>
+  <path class="flow" d="M832 202 H852"/>
+  <circle class="dot" r="3.5"><animateMotion dur="1.2s" repeatCount="indefinite" path="M832 202 H852"/></circle>
+
+  <!-- 响应 -->
+  <rect class="card" x="856" y="150" width="124" height="104" rx="12"/>
+  <text class="b green" x="918" y="176" text-anchor="middle">响应</text>
+  <text class="s" x="918" y="198" text-anchor="middle">answer</text>
+  <text class="s" x="918" y="214" text-anchor="middle">sources[citation]</text>
+  <text class="s" x="918" y="230" text-anchor="middle">X-Trace-Id</text>
+  <text class="s" x="918" y="246" text-anchor="middle">Prometheus 指标</text>
+
+  <!-- 底座 -->
+  <rect class="base" x="20" y="362" width="960" height="58" rx="12"/>
+  <text class="m violet" x="36" y="386">检索与数据底座（咨询 Agent 的检索链路依赖）</text>
+  <text class="s" x="36" y="406">LanceDB 向量 ｜ BM25 稀疏 ｜ 融合 (interp / RRF) → rerank ｜ GraphRAG 关系推理 ｜ 会话记忆 + 长期记忆（按用户隔离） ｜ QA 缓存 ｜ 4 级降级</text>
+</svg>
