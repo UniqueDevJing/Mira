@@ -1,0 +1,26 @@
+# 依赖更新自动化: pyproject 的依赖已加主版本上限, 这里负责把上限内的补丁/次版本
+# 更新(含安全修复)以 PR 形式送上来, 避免"依赖长期不更新 → CVE 堆积"。
+version: 2
+
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+
+  - package-ecosystem: "docker"
+    directory: "/infrastructure/docker"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"

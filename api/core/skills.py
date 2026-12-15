@@ -22,6 +22,7 @@ import time
 
 from api.config import settings
 from api.core.auth import KBForbiddenError
+from api.core.citations import sanitize_answer
 from api.core.degradation import (
     _deg_bump,
     _deg_record_level,
@@ -38,6 +39,7 @@ from api.core.finance_guard import (
     run_finance_guard,
 )
 from api.core.guardrails import (
+    GUARD_UNAVAILABLE,
     _guard_faithfulness,
     _pregeneration_hallucination_guard_async,
 )
@@ -440,14 +442,27 @@ async def _skill_rag(
             answer = "未在知识库中找到相关信息，请先上传文档。"
             refusal_info = build_refusal_info("no_docs", [], question, kb)
     else:
+        # 引用越界丢弃: 生成结果里的 [来源N] 编号必须落在本轮引用登记表内, 否则剥离并计数。
+        answer, _dropped = sanitize_answer(answer, docs)
+
         # 忠实度护栏: 生成内容与检索上下文词重合过低 → 判定无依据, 拒答防编造
-        if docs and await _guard_faithfulness(answer, docs) < settings.fidelity_threshold:
-            logger.warning("[%s] 忠实度护栏触发: 答案与上下文重合 < %.2f, 改为拒答", kb, settings.fidelity_threshold)
+        faith = await _guard_faithfulness(answer, docs) if docs else 1.0
+        if docs and faith < settings.fidelity_threshold:
             degradation = _deg_bump(degradation, 3, "llm")
-            answer = (
-                "知识库中未找到足以可靠回答该问题的内容（可能与现有文档不匹配）。\n"
-                "以下为检索到的相关片段供参考：\n" + "\n".join(f"· {d.get('content', '')[:150]}" for d in docs[:3])
-            )
+            if faith <= GUARD_UNAVAILABLE:
+                # fail-closed: 护栏自身超时/异常 → 不放行未经校验的生成内容,
+                # 降级为「仅返回原文摘录」(可核验、零编造), 而不是静默放行。
+                logger.error("[%s] 忠实度护栏不可用, fail-closed 降级为原文摘录", kb)
+                answer = (
+                    "（忠实度校验暂不可用，为避免给出无依据的内容）以下为检索到的相关原文摘录：\n"
+                    + "\n".join(f"· {d.get('content', '')[:200]}" for d in _dedupe_docs(docs[:3]))
+                )
+            else:
+                logger.warning("[%s] 忠实度护栏触发: 答案与上下文重合 < %.2f, 改为拒答", kb, settings.fidelity_threshold)
+                answer = (
+                    "知识库中未找到足以可靠回答该问题的内容（可能与现有文档不匹配）。\n"
+                    "以下为检索到的相关片段供参考：\n" + "\n".join(f"· {d.get('content', '')[:150]}" for d in docs[:3])
+                )
             # U1 拒答分级: 忠实度护栏拦截(检索命中但答案无依据), 附候选 + 引导
             refusal_info = build_refusal_info("low_fidelity", docs, question, kb)
         else:
@@ -881,32 +896,45 @@ async def _stream_rag(
             refusal_info = build_refusal_info("no_docs", [], question, routing.kb)
         answer = fallback
         yield {"type": "delta", "content": fallback}
-    elif docs and await _guard_faithfulness(answer, docs) < settings.fidelity_threshold:
-        # 忠实度护栏 (流式): 答案已流式发送, 无法撤回, 追加拒答提示 + 相关片段
-        logger.warning("[%s] 流式忠实度护栏触发: 答案与上下文重合 < %.2f", routing.kb, settings.fidelity_threshold)
-        degradation = _deg_bump(degradation, 3, "llm")
-        warning = "\n\n⚠️ 以上回答与知识库内容匹配度较低，请谨慎参考。相关片段：\n" + "\n".join(
-            f"· {d.get('content', '')[:150]}" for d in docs[:3]
-        )
-        answer = answer + warning
-        # U1 拒答分级: 流式忠实度拦截, 附候选来源 + 引导追问(前端从 done 事件取 refusal)
-        refusal_info = build_refusal_info("low_fidelity", docs, question, routing.kb)
-        yield {"type": "delta", "content": warning}
-    elif docs:
-        # ── 金融数值校验护栏（流式，第二道出口防线）──
-        # 答案已流式发出无法撤回：fail 降级为「强提示 + 拒答分级」，warn 附提示。
-        _fin = run_finance_guard(question, answer, docs)
-        if _fin is not None and _fin.verdict != "pass":
-            _kind = "校验未通过" if _fin.verdict == "fail" else "校验提示"
-            _notice = f"\n\n（数值{_kind}：{_fin.summary}）"
-            answer = answer + _notice
-            if _fin.verdict == "fail":
-                logger.warning("[%s] 流式金融校验护栏触发(fail): %s", routing.kb, _fin.summary[:120])
-                degradation = _deg_bump(degradation, 3, "finance")
-                refusal_info = build_refusal_info("low_fidelity", docs, question, routing.kb)
+    else:
+        # 引用越界丢弃 (done.answer 为准): delta 已逐块发出无法撤回, 但 done 事件里的
+        # 最终答案必须不含指向不存在来源的引用标记, 供 API 消费方/评测使用。
+        answer, _dropped = sanitize_answer(answer, docs)
+        faith = await _guard_faithfulness(answer, docs) if docs else 1.0
+        if docs and faith < settings.fidelity_threshold:
+            degradation = _deg_bump(degradation, 3, "llm")
+            if faith <= GUARD_UNAVAILABLE:
+                # fail-closed: 护栏不可用 → 追加强提示并降级为原文摘录, 不静默放行。
+                logger.error("[%s] 流式忠实度护栏不可用, fail-closed 追加提示", routing.kb)
+                warning = (
+                    "\n\n⚠️ 忠实度校验暂不可用，以上回答未经核验，请以知识库原文为准。相关原文摘录：\n"
+                    + "\n".join(f"· {d.get('content', '')[:200]}" for d in _dedupe_docs(docs[:3]))
+                )
             else:
-                logger.info("[%s] 流式金融校验护栏提示(warn)", routing.kb)
-            yield {"type": "delta", "content": _notice}
+                # 忠实度护栏 (流式): 答案已流式发送, 无法撤回, 追加拒答提示 + 相关片段
+                logger.warning("[%s] 流式忠实度护栏触发: 答案与上下文重合 < %.2f", routing.kb, settings.fidelity_threshold)
+                warning = "\n\n⚠️ 以上回答与知识库内容匹配度较低，请谨慎参考。相关片段：\n" + "\n".join(
+                    f"· {d.get('content', '')[:150]}" for d in docs[:3]
+                )
+            answer = answer + warning
+            # U1 拒答分级: 流式忠实度拦截, 附候选来源 + 引导追问(前端从 done 事件取 refusal)
+            refusal_info = build_refusal_info("low_fidelity", docs, question, routing.kb)
+            yield {"type": "delta", "content": warning}
+        elif docs:
+            # ── 金融数值校验护栏（流式，第二道出口防线）──
+            # 答案已流式发出无法撤回：fail 降级为「强提示 + 拒答分级」，warn 附提示。
+            _fin = run_finance_guard(question, answer, docs)
+            if _fin is not None and _fin.verdict != "pass":
+                _kind = "校验未通过" if _fin.verdict == "fail" else "校验提示"
+                _notice = f"\n\n（数值{_kind}：{_fin.summary}）"
+                answer = answer + _notice
+                if _fin.verdict == "fail":
+                    logger.warning("[%s] 流式金融校验护栏触发(fail): %s", routing.kb, _fin.summary[:120])
+                    degradation = _deg_bump(degradation, 3, "finance")
+                    refusal_info = build_refusal_info("low_fidelity", docs, question, routing.kb)
+                else:
+                    logger.info("[%s] 流式金融校验护栏提示(warn)", routing.kb)
+                yield {"type": "delta", "content": _notice}
 
     _deg_record_level(degradation)
     retrieval_rounds_hist.observe(retr.get("retrieval_rounds", 1))

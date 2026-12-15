@@ -76,6 +76,21 @@ qa_top1_score = Histogram(
     buckets=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0],
 )
 
+# 引用越界丢弃: 模型在答案里写了本轮检索结果中不存在的 [来源N]。
+# 该计数持续增长 = 生成侧在编造引用, 是可信度事故的直接信号 (见 api/core/citations.py)。
+citation_invalid_total = Counter(
+    "rag_citation_invalid_total",
+    "答案中被剥离的越界引用标记数 (编号不在本轮引用登记表内)",
+)
+
+# 护栏自身故障(超时/异常)计数 —— fail-closed 后的可观测信号。
+# 该计数持续增长 = 护栏长期降级为"仅返回原文摘录", 属于可用性事故, 需要告警。
+guard_unavailable_total = Counter(
+    "rag_guard_unavailable_total",
+    "护栏求值不可用(超时/异常)次数, 按护栏名分维度",
+    ["guard"],
+)
+
 # ── 检索级别指标 ──
 retrieval_rounds = Histogram(
     "rag_retrieval_rounds",
