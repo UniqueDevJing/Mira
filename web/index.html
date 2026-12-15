@@ -159,6 +159,14 @@ body{ background: var(--bg-deep); }
     padding:6px 14px;border-radius:999px;border:1px solid var(--border-active);background:var(--bg-card);
     color:var(--primary);font-size:12px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.18);transition:opacity .15s;}
   .scroll-bottom-btn[hidden]{display:none;}
+/* GitHub Pages 静态演示横幅/试问（仅演示模式显示，见 web/demo.js） */
+.demo-banner{margin:12px 24px 0;padding:9px 14px;border-radius:var(--radius-sm);font-size:12.5px;line-height:1.6;
+  color:var(--text-2);background:rgba(245,158,11,.10);border:1px dashed rgba(245,158,11,.45);}
+.demo-banner b{color:var(--warn);}
+.demo-suggest{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:640px;}
+.demo-suggest button{padding:7px 13px;border-radius:99px;border:1px solid var(--border-active);background:var(--bg-card);
+  color:var(--primary);font-size:12.5px;cursor:pointer;font-family:inherit;}
+.demo-suggest button:hover{background:rgba(99,102,241,.12);}
 </style>
 </head>
 <body>
@@ -194,6 +202,7 @@ body{ background: var(--bg-deep); }
 
 <!-- 主区域：对话 + 输入 -->
 <main id="mainContent" class="main-content">
+  <div id="demoBanner" class="demo-banner" hidden><b>演示模式 · GitHub Pages 静态演示</b>：未连接真实后端 / 大模型，回答来自浏览器内<b>预置知识库</b>的关键词匹配（未命中即拒答）；上传、图片提问不可用。完整系统见 <a href="https://github.com/UniqueDevJing/Mira" target="_blank" rel="noopener">GitHub 仓库</a> 本地部署。</div>
   <div id="chatFlow" class="chat-flow">
     <!-- 消息容器 -->
     <div id="chatContainer"></div>
@@ -208,6 +217,7 @@ body{ background: var(--bg-deep); }
         <span data-icon="shield-check"></span>
         <span>回答里的数字与检索原文强制对账，对不上即拒答</span>
       </div>
+      <div id="demoSuggest" class="demo-suggest" hidden></div>
     </div>
   </div>
 
@@ -232,6 +242,7 @@ body{ background: var(--bg-deep); }
 <script src="web/common.js"></script>
 <script src="web/icons.js"></script>
 <script src="web/markdown.js"></script>
+<script src="web/demo.js"></script>
 <script>
 (function(){
   'use strict';
@@ -239,6 +250,7 @@ body{ background: var(--bg-deep); }
   if (!RAG || !RAG.authHeaders) return;
 
   var API = RAG.API || '/api/v1';
+  var DEMO = !!(window.MIRA_DEMO && window.MIRA_DEMO.enabled);
   var currentController = null, chatHistory = [], isStreaming = false, currentSid = '';
   var uploadedDocs = {}, localUploads = [];
 
@@ -266,6 +278,7 @@ body{ background: var(--bg-deep); }
 
   function init() {
     paintIcons(document);
+    if (DEMO) initDemoUI();
     if (typeof RAG.updateThemeIcon === 'function') RAG.updateThemeIcon();
     // 恢复上次打开的会话: 刷新后仍接得上上下文, 否则刷新即"失忆"(服务端会话其实还在)
     currentSid = RAG.getSessionId();
@@ -273,6 +286,21 @@ body{ background: var(--bg-deep); }
     loadConversation(currentSid);
   }
 
+  /* 演示模式 UI：横幅常驻（空状态之外也可见）+ 试问 chips + 输入提示改口径 */
+  function initDemoUI(){
+    var b=$('demoBanner'); if(b) b.hidden=false;
+    questionInput.placeholder='演示模式：基于预置知识库提问（未连接真实后端）…';
+    var wrap=$('demoSuggest');
+    if(wrap){
+      wrap.hidden=false;
+      window.MIRA_DEMO.suggestions.forEach(function(q){
+        var btn=document.createElement('button'); btn.type='button'; btn.textContent=q;
+        btn.addEventListener('click',function(){ questionInput.value=q; toggleSendBtn(); askQuestion(); });
+        wrap.appendChild(btn);
+      });
+    }
+    if(sidebarUploadBtn) sidebarUploadBtn.title='演示模式不支持上传（无后端）';
+  }
   function _getSessions(){ try { return JSON.parse(localStorage.getItem('rag_sessions') || '[]'); } catch(e){ return []; } }
   function _saveSessions(sessions){ localStorage.setItem('rag_sessions', JSON.stringify(sessions)); }
   function _nowISO(){ return new Date().toISOString(); }
@@ -320,6 +348,7 @@ body{ background: var(--bg-deep); }
   }
 
   function deleteSession(sid, el){
+    if(DEMO){ var ss=_getSessions().filter(function(s){return s.session_id!==sid;}); _saveSessions(ss); loadSessions(); if(sid===currentSid) resetAndShowEmpty(); return; }
     fetch(API+'/qa/session/'+encodeURIComponent(sid),{method:'DELETE',headers:RAG.authHeaders()})
       .then(function(r){if(!r.ok)throw new Error();})
       .then(function(){var sessions=_getSessions();var filtered=[];for(var i=0;i<sessions.length;i++){if(sessions[i].session_id!==sid)filtered.push(sessions[i]);}_saveSessions(filtered);loadSessions();if(sid===currentSid){resetAndShowEmpty();}}).catch(function(){});
@@ -360,6 +389,7 @@ body{ background: var(--bg-deep); }
     currentSid=sid;
     chatContainer.innerHTML=''; chatHistory=[]; _hiddenCount=0; _memoryNoteShown=false;
     updateHiddenPlaceholder(); hideEmptyState();
+    if(DEMO){ showEmptyState(); loadKnowledgeBase(); return; }
     fetch(API+'/qa/session/'+encodeURIComponent(sid),{method:'GET',headers:RAG.authHeaders()})
       .then(function(r){if(!r.ok)return;return r.json();})
       .then(function(data){
@@ -387,6 +417,11 @@ body{ background: var(--bg-deep); }
 
   /* ── Knowledge Base ── */
   async function loadKnowledgeBase(){
+    if(DEMO){
+      var docs=window.MIRA_DEMO.docs;
+      uploadedDocs={}; docs.forEach(function(d){ uploadedDocs[d.doc_id]={name:d.filename,status:d.status,kb:'demo-kb'}; });
+      kbCount.textContent=docs.length; renderKBFiles(docs); return;
+    }
     try{
       var r=await fetch(API+'/documents',{headers:RAG.authHeaders()});
       if(!r.ok)return;
@@ -426,6 +461,7 @@ body{ background: var(--bg-deep); }
 
   /* ── File Upload ── */
   function handleKBUpload(files){
+    if(DEMO){ RAG.toast('演示模式不支持上传：GitHub Pages 无后端，知识库为预置内容','warn',3500); return; }
     if(!files||!files.length)return;
     for(var i=0;i<files.length;i++){
       var f=files[i];
@@ -545,6 +581,7 @@ body{ background: var(--bg-deep); }
 
     /* ── 多模态: 图片提问 (OCR 后并入问题, 走非流式 /ask) ── */
     function askWithImage(file){
+      if(DEMO){ RAG.toast('演示模式不支持图片提问：未连接视觉模型后端','warn',3500); return; }
       var reader=new FileReader();
       reader.onload=function(){
         var base64=String(reader.result||'').split(',')[1]||'';
@@ -607,7 +644,26 @@ body{ background: var(--bg-deep); }
     _saveSessions(sessions);loadSessions();
   }
 
+  var _demoTimer=null;
+  /* 演示问答：预置知识库匹配 → 分片模拟流式输出（纯本地，无网络请求）。
+     步骤条/来源面板复用真实渲染路径，但 meta 明确标注 demo，分数为关键词匹配度。 */
+  function startDemoStream(question){
+    var res=window.MIRA_DEMO.answer(question);
+    _streamFull='';_streamDirty=false;_firstDeltaSeen=false;_streamNode=null;_vizMounted=false;
+    createStreamingCard(); updateUIState(true); isStreaming=true;
+    setPipelineStep('route','active');
+    var chunks=res.answer.match(/[\s\S]{1,24}/g)||[res.answer], i=0;
+    function step(){
+      if(!isStreaming) return;
+      if(i===0){ setPipelineStep('route','done'); setPipelineStep('retrieve','done'); setPipelineStep('rerank','skip'); setPipelineStep('generate','active');
+        mountRetrievalViz(res.meta,res.sources,{final:false}); }
+      if(i<chunks.length){ updateStreamingAnswer(chunks[i++]); _demoTimer=setTimeout(step,28); }
+      else { _demoTimer=null; finalizeAnswer(res.answer,res.meta,res.sources,{final:false}); }
+    }
+    _demoTimer=setTimeout(step,220);
+  }
   function startStream(question, priorHistory){
+    if(DEMO){ startDemoStream(question); return; }
     _streamFull='';_streamDirty=false;_firstDeltaSeen=false;_streamNode=null;_vizMounted=false;
     createStreamingCard(); setPipelineStep('route','active'); updateUIState(true);
     var controller=new AbortController();currentController=controller;isStreaming=true;
@@ -921,7 +977,9 @@ body{ background: var(--bg-deep); }
   }
 
   function stopGeneration(){
-    if(currentController){currentController.abort();currentController=null;isStreaming=false;clearThinking();removeIncompleteAnswers();updateUIState(false);RAG.toast('已停止生成','warn',1500);}
+    if(_demoTimer){clearTimeout(_demoTimer);_demoTimer=null;}
+    if(currentController){currentController.abort();currentController=null;}
+    if(isStreaming){isStreaming=false;clearThinking();removeIncompleteAnswers();updateUIState(false);RAG.toast('已停止生成','warn',1500);}
   }
 
   function removeIncompleteAnswers(){

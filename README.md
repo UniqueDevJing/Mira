@@ -14,6 +14,8 @@
 [![Core coverage](https://img.shields.io/badge/api%2Fcore%20coverage-%E2%89%A5%2080%25-10b981)](Makefile)
 [![FastAPI](https://img.shields.io/badge/serving-FastAPI-009688)](https://fastapi.tiangolo.com/)
 
+**在线演示（静态降级版）**：https://uniquedevjing.github.io/Mira/
+
 <img src="docs/assets/architecture.svg" alt="Mira 架构：意图路由分发到四个专职 Agent，汇入出口护栏后输出可溯源响应，底部为检索与数据底座" width="1000">
 
 </div>
@@ -31,6 +33,7 @@
 - [质量门禁与评测基线](#质量门禁与评测基线)
 - [运行质量与成本工程（M1–M4）](#运行质量与成本工程m1m4)
 - [架构](#架构)
+- [在线演示](#在线演示)
 - [快速开始](#快速开始)
 - [API 示例](#api-示例)
 - [项目结构](#项目结构)
@@ -280,6 +283,14 @@ sequenceDiagram
 ```
 
 ---
+
+## 在线演示
+
+**👉 https://uniquedevjing.github.io/Mira/**
+
+GitHub Pages 静态演示：页面与交互与真实前端一致，但 Pages 没有后端——问答由浏览器内**预置知识库**（`web/demo.js`，摘自本 README 公开事实）关键词匹配降级承担，界面横幅与每条回答均明确标注「演示模式」，未命中即拒答、不编造；上传与图片提问不可用。完整能力（混合检索、出口护栏、多模态）需按下方「快速开始」本地部署后端。
+
+部署方式：`.github/workflows/pages.yml` 在 `main` 的 `web/**` 变更时自动组装并发布（`scripts/build-pages.sh`，相对路径适配 `/Mira/` base，本地可用 `make pages` 复现产物）。首次启用需在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
 
 ## 快速开始
 

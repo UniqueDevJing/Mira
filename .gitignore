@@ -78,3 +78,6 @@ lancedb_data_backup_*/
 *.lance/
 # 根目录散落的临时报告应放 docs/reports/
 /rag-*.md
+
+# GitHub Pages 静态演示组装产物（scripts/build-pages.sh 生成）
+_site/

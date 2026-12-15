@@ -124,7 +124,9 @@
   }
   function resetSessionId() {
     var old = localStorage.getItem('rag_session_id');
-    if (old) {
+    // GitHub Pages 演示无后端：不发注定 404 的 DELETE（与 web/demo.js 启用条件一致）
+    var isDemo = /(^|\.)github\.io$/i.test(location.hostname) || /(?:[?&])demo=1(?:&|$)/.test(location.search);
+    if (old && !isDemo) {
       fetch(API + '/qa/session/' + encodeURIComponent(old), { method: 'DELETE', headers: authHeaders() }).catch(function () {});
     }
     var sid = 's-' + Date.now() + '-' + Math.random().toString(36).slice(2);
