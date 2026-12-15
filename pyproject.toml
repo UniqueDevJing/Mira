@@ -27,7 +27,7 @@ dependencies = [
     "lancedb>=0.17.0,<1.0.0",
     "jieba>=0.42.1,<1.0.0",
     "opencv-python-headless>=4.10.0,<5.0.0",
-    "pillow>=11.0.0,<13.0.0",
+    "pillow>=11.0.0,<14.0.0",
     "python-docx>=1.1.0,<2.0.0",
     "beautifulsoup4>=4.12.0,<5.0.0",
     "python-pptx>=1.0.0,<2.0.0",
@@ -51,7 +51,10 @@ dev = [
     "pytest>=8.3.0,<10.0.0",
     "pytest-asyncio>=0.24.0,<2.0.0",
     "pytest-cov>=5.0.0,<8.0.0",
-    "black>=24.10.0,<26.0.0",
+    # 上限同样取"已验证主版本的下一个主版本"。注意上限不能挡住安全修复:
+    # CI 实测 pillow 12.3.0 有 42 条 CVE(GHSA/PYSEC, 修复在 13.0.0)、black 25.12 有 2 条
+    # (修复在 26.3.1), 上限卡在下一主版本会把修复版本挡在门外 —— 故各放宽一档。
+    "black>=24.10.0,<27.0.0",
     "ruff==0.16.2",
     # 依赖漏洞审计 (CI dependency-audit job)
     "pip-audit>=2.7.0,<3.0.0",
