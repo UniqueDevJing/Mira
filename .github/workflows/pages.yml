@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       # 与本地同一组装口径（相对路径适配 /Mira/ base + 演示标注自检）
       - name: Build static site
