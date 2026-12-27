@@ -14,7 +14,7 @@ dependencies = [
     # 现有环境降级回老主版本 (那等于让 CI 装一套没人跑过的组合)。不锁死补丁版本,
     # 仍能吃到安全修复; 持续跟进靠 CI 的 pip-audit + dependabot
     # (见 .github/workflows/ci.yml / .github/dependabot.yml)。
-    "fastapi>=0.115.0,<1.0.0",
+    "fastapi>=0.168.0,<1.0.0",
     "uvicorn[standard]>=0.32.0,<1.0.0",
     "pydantic>=2.9.0,<3.0.0",
     "pydantic-settings>=2.6.0,<3.0.0",
