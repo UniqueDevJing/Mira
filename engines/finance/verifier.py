@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import combinations
 
 from .crosscheck import Source
 from .crosscheck import check_freshness as _check_freshness
@@ -75,19 +76,35 @@ class FinanceVerdict:
 @dataclass(frozen=True)
 class _Recompute:
     op: str
-    x: float
-    y: float
+    values: tuple[float, ...]
+
+    def describe(self) -> str:
+        if len(self.values) == 2:
+            return f"{self.values[0]:g} {self.op} {self.values[1]:g}"
+        joined = " + ".join(f"{v:g}" for v in self.values)
+        return f"{self.op}({joined})"
+
+
+def _is_close(candidate: float, target: float, rel_tol: float) -> bool:
+    if candidate == target:
+        return True
+    scale = max(abs(candidate), abs(target), 1e-12)
+    return abs(candidate - target) / scale <= rel_tol
 
 
 def _recompute_support(
-    token: NumberToken, pool: list[NumberToken], rel_tol: float = 0.005
+    token: NumberToken,
+    pool: list[NumberToken],
+    rel_tol: float = 0.005,
+    *,
+    max_subset_items: int = 4,
+    max_subset_candidates: int = 12,
 ) -> _Recompute | None:
-    """尝试用来源数字两两复算出 token.value。命中返回运算描述，否则 None。
+    """尝试用来源数字复算出 token.value（支持两两运算与受限 N 元合计/均值）。
 
-    覆盖聚合问答中最常见的运算：和 / 差 / 积 / 商 / 增长率 / 占比。
-    - 和差积商仅对**同单位**数字组合尝试（跨单位需换算，无汇率不做）
-    - 增长率/占比的输入是绝对值、输出是 PERCENT —— 对 PERCENT token
-      允许全 pool（任意单位）做 (x-y)/y 与 x/y 形态的复算
+    覆盖聚合问答中最常见的运算：
+    - 两两：和 / 差 / 积 / 商（同单位）以及 增长率 / 占比（PERCENT 可由任意单位复算）；
+    - 多项（3..4 项，同单位，带候选数上限防组合爆炸）：合计 / 均值。
     """
     # 增长率 / 占比: PERCENT token 可由任意单位绝对值复算
     if token.unit == "PERCENT":
@@ -99,7 +116,7 @@ def _recompute_support(
                 x, y = vals[i], vals[j]
                 for op, val in (("增长率", (x - y) / y), ("占比", x / y)):
                     if abs(val - token.value) <= rel_tol * max(abs(val), 1e-12):
-                        return _Recompute(op=op, x=x, y=y)
+                        return _Recompute(op=op, values=(x, y))
 
     # 和差积商: 同单位数字两两组合
     cands = [p for p in pool if p.unit == token.unit and p.value != 0]
@@ -109,10 +126,23 @@ def _recompute_support(
                 continue
             x, y = cands[i].value, cands[j].value
             for op, val in (("和", x + y), ("差", x - y), ("积", x * y), ("商", x / y)):
-                if val == token.value or (
-                    val != 0 and abs(val - token.value) / abs(val) <= rel_tol
-                ):
-                    return _Recompute(op=op, x=x, y=y)
+                if _is_close(val, token.value, rel_tol):
+                    return _Recompute(op=op, values=(x, y))
+
+    # 受限 N 元合计 / 均值（3..max_subset_items 项，仅同单位，避免组合爆炸）
+    subset_vals = [p.value for p in cands[:max_subset_candidates]]
+    upper_k = min(max_subset_items, len(subset_vals))
+    checks = 0
+    for k in range(3, upper_k + 1):
+        for combo in combinations(subset_vals, k):
+            checks += 1
+            if checks > 500:
+                return None
+            total = sum(combo)
+            if _is_close(total, token.value, rel_tol):
+                return _Recompute(op="多项合计", values=combo)
+            if _is_close(total / k, token.value, rel_tol):
+                return _Recompute(op="多项均值", values=combo)
     return None
 
 
@@ -155,7 +185,7 @@ def verify_finance_answer(
                     FinanceFinding(
                         kind="computed",
                         severity="info",
-                        message=f"{format_token(t)} 可由来源数字复算（{rec.x:g} {rec.op} {rec.y:g}）",
+                        message=f"{format_token(t)} 可由来源数字复算（{rec.describe()}）",
                     )
                 )
             else:
