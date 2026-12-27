@@ -83,6 +83,12 @@ citation_invalid_total = Counter(
     "答案中被剥离的越界引用标记数 (编号不在本轮引用登记表内)",
 )
 
+citation_misattributed_total = Counter(
+    "rag_citation_misattributed_total",
+    "句级语义引用核验发现的疑似张冠李戴/极性反转/数字不符次数",
+    ["reason"],
+)
+
 # 护栏自身故障(超时/异常)计数 —— fail-closed 后的可观测信号。
 # 该计数持续增长 = 护栏长期降级为"仅返回原文摘录", 属于可用性事故, 需要告警。
 guard_unavailable_total = Counter(
