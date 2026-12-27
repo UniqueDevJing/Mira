@@ -149,3 +149,24 @@ def verify_citations(answer: str, docs: Iterable[dict] | None) -> list[int]:
     except Exception as e:  # noqa: BLE001 — 校验接口不得阻断回答
         logger.warning("引用语义校验失败(忽略): %s", str(e)[:120])
         return []
+
+
+def check_citation_attribution(answer: str, docs: Iterable[dict] | None) -> list[dict]:
+    """Sentence-level semantic citation audit with Prometheus counting.
+
+    Never raises or mutates the answer text; returns structured warning dicts
+    (``citation``, ``claim``, ``reason``, ``detail``) for observability/UI hints.
+    """
+    try:
+        from api.core.citation_verifier import audit_citations
+
+        findings = audit_citations(answer, docs)
+        if findings:
+            from api.core.metrics import citation_misattributed_total
+
+            for f in findings:
+                citation_misattributed_total.labels(reason=f.reason).inc()
+        return [f.to_dict() for f in findings]
+    except Exception as e:  # noqa: BLE001 — 语义审计不得阻断回答
+        logger.warning("句级引用语义审计失败(忽略): %s", str(e)[:120])
+        return []
